@@ -88,7 +88,7 @@ body{color:var(--w);font:800 calc(14px*var(--s))/1.3 Nunito,system-ui,sans-serif
 </style>
 <section id="stage" class="stage">
   <div id="flagbox" class="flagbox"><div id="card" class="card"></div></div>
-  <div id="tbar" class="tbar"><div class="track"><i id="tfill"></i></div><span id="tnum" class="tnum">25</span></div>
+  <div id="tbar" class="tbar"><div class="track"><i id="tfill"></i></div><span id="tnum" class="tnum">35</span></div>
   <div id="mask" class="mask"></div>
   <div class="cta"><span id="ctaT">ÉCRIS TA RÉPONSE DANS LE CHAT !</span><small>Le plus rapide gagne le plus de points</small></div>
   <div class="found"><b id="foundN">Personne n'a encore trouvé</b><div id="foundAv" class="avs"></div></div>
@@ -1386,7 +1386,7 @@ function fxLoop(){cx.clearRect(0,0,cv.width,cv.height);parts=parts.filter(p=>--p
   if(parts.length)requestAnimationFrame(fxLoop);else{fxOn=false;cx.clearRect(0,0,cv.width,cv.height)}}
 
 // ---------- RÈGLES FIXES ----------
-const GRACE=5000,REVEAL=7000,DUR=25000,PER=10,AFTER_FIRST=10000,PTS=[100,70,50],OTHER=30,VOTE=15,EXTRA=10000,EXTRA_MAX=30000,BOOST=1.1,VOTES_PER_GIFT=5;
+const GRACE=10000,REVEAL=11000,DUR=35000,PER=10,AFTER_FIRST=12000,PTS=[100,70,50],OTHER=30,VOTE=20,EXTRA=10000,EXTRA_MAX=30000,BOOST=1.1,VOTES_PER_GIFT=5;
 const DEMO=location.protocol==='file:'||window.self!==window.top||/claude/i.test(location.hostname);
 
 let P={},manche=1,pScore={},flagN=0,mScore={},R=null,phase='intro',theme=null,lastTheme=null,bonus=false,bonusNext=false,

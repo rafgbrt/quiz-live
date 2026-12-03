@@ -39,8 +39,8 @@ setInterval(() => { for (const c of wss.clients) try { c.ping(); } catch {} }, 2
 
 // ---------- Traduction des événements TikTok vers le format du jeu ----------
 const who = u => ({
-  user: u?.uniqueId || u?.userId || 'anonyme',
-  nick: u?.nickname || u?.uniqueId || 'anonyme',
+  user: u?.uniqueId || u?.displayId || u?.userId || 'anonyme',
+  nick: u?.nickname || u?.uniqueId || u?.displayId || 'anonyme',
   avatar: u?.avatarThumb?.urlList?.[0] || u?.profilePicture?.url?.[0] || u?.profilePictureUrl || ''
 });
 export function mapGift(d) {
@@ -62,9 +62,10 @@ async function connectTikTok() {
   // fetchRoomInfoOnConnect:false : TikTok répond parfois « pas en live » aux serveurs d'hébergement alors que le live tourne ; on tente la connexion quand même
   // enableExtendedGiftInfo:false : la liste des cadeaux passe par une option payante d'Euler Stream ; le nom et la valeur du cadeau arrivent déjà dans chaque événement
   conn = new TikTokLiveConnection(USERNAME, { processInitialData: false, enableExtendedGiftInfo: false, fetchRoomInfoOnConnect: false });
-  conn.on(WebcastEvent.CHAT, d => broadcast({ type: 'chat', ...who(d.user), text: d.comment || '' }));
+  // le texte du commentaire s'appelle « content » dans la version actuelle (« comment » dans l'ancienne)
+  conn.on(WebcastEvent.CHAT, d => { const text = d.content || d.comment || ''; console.log('Commentaire de ' + (d.user?.nickname || '?') + ' : ' + text); broadcast({ type: 'chat', ...who(d.user), text }); });
   conn.on(WebcastEvent.GIFT, d => { const g = mapGift(d); if (g) broadcast(g); });
-  conn.on(WebcastEvent.LIKE, d => broadcast({ type: 'like', ...who(d.user), count: d.likeCount || 1 }));
+  conn.on(WebcastEvent.LIKE, d => broadcast({ type: 'like', ...who(d.user), count: d.likeCount || d.count || 1 }));
   conn.on(WebcastEvent.FOLLOW, d => broadcast({ type: 'follow', ...who(d.user) }));
   conn.on(WebcastEvent.SHARE, d => broadcast({ type: 'share', ...who(d.user) }));
   conn.on(WebcastEvent.ROOM_USER, d => { viewers = d.viewerCount || viewers; broadcast({ type: 'viewers', count: viewers }); });
