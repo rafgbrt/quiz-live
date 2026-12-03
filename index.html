@@ -1518,7 +1518,8 @@ function onChat(d){const p=player(d);const text=String(d.text||'').slice(0,120);
   let pts=(PTS[R.found.length]??OTHER)*(bonus?2:1);if(p.boost){pts=Math.round(pts*BOOST);p.boost=false}
   R.ids.add(p.id);R.found.push({id:p.id,pts});p.total+=pts;mScore[p.id]=(mScore[p.id]||0)+pts;pScore[p.id]=(pScore[p.id]||0)+pts;flash.add(p.id);
   if(late){renderReveal();if(R.found.length===1){sfx.good();burst(70,.5,.32);say(`Bravo ${spoken(p.nick)} !`)}else sfx.ding();renderFound();renderBoard();save();return}
-  if(R.found.length===1){R.end=Date.now()+AFTER_FIRST;R.total=Math.max(R.total,AFTER_FIRST);sfx.good();burst(40,.5,.25,7)}else sfx.ding();
+  // première bonne réponse : le chrono descend à 12 s s'il restait plus, mais n'augmente jamais
+  if(R.found.length===1){R.end=Math.min(R.end,Date.now()+AFTER_FIRST);sfx.good();burst(40,.5,.25,7)}else sfx.ding();
   renderFound();renderBoard();save()}
 function onGift(d){const p=player(d);const count=Math.max(1,+d.count||1),unit=+d.diamonds||1,dia=unit*count;
   p.gifts+=dia;p.boost=true;const what=(count>1?count+' × ':'')+esc(d.gift||'un cadeau');const fx=[];
