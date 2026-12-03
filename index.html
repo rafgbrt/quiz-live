@@ -88,7 +88,7 @@ body{color:var(--w);font:800 calc(14px*var(--s))/1.3 Nunito,system-ui,sans-serif
 </style>
 <section id="stage" class="stage">
   <div id="flagbox" class="flagbox"><div id="card" class="card"></div></div>
-  <div id="tbar" class="tbar"><div class="track"><i id="tfill"></i></div><span id="tnum" class="tnum">15</span></div>
+  <div id="tbar" class="tbar"><div class="track"><i id="tfill"></i></div><span id="tnum" class="tnum">25</span></div>
   <div id="mask" class="mask"></div>
   <div class="cta"><span id="ctaT">ÉCRIS TA RÉPONSE DANS LE CHAT !</span><small>Le plus rapide gagne le plus de points</small></div>
   <div class="found"><b id="foundN">Personne n'a encore trouvé</b><div id="foundAv" class="avs"></div></div>
@@ -1386,7 +1386,7 @@ function fxLoop(){cx.clearRect(0,0,cv.width,cv.height);parts=parts.filter(p=>--p
   if(parts.length)requestAnimationFrame(fxLoop);else{fxOn=false;cx.clearRect(0,0,cv.width,cv.height)}}
 
 // ---------- RÈGLES FIXES ----------
-const DUR=15000,PER=10,AFTER_FIRST=6000,PTS=[100,70,50],OTHER=30,VOTE=10,EXTRA=10000,EXTRA_MAX=30000,BOOST=1.1,VOTES_PER_GIFT=5;
+const GRACE=5000,REVEAL=7000,DUR=25000,PER=10,AFTER_FIRST=10000,PTS=[100,70,50],OTHER=30,VOTE=15,EXTRA=10000,EXTRA_MAX=30000,BOOST=1.1,VOTES_PER_GIFT=5;
 const DEMO=location.protocol==='file:'||window.self!==window.top||/claude/i.test(location.hostname);
 
 let P={},manche=1,pScore={},flagN=0,mScore={},R=null,phase='intro',theme=null,lastTheme=null,bonus=false,bonusNext=false,
@@ -1461,16 +1461,18 @@ setInterval(()=>{if(phase!=='q'||!R)return;const left=Math.max(0,R.end-Date.now(
   if(!R.found.length&&R.it.a.length>2){if(frac>.4&&R.hint<1){R.hint=1;hint(1)}if(frac>.7&&R.hint<2){R.hint=2;hint(2)}}
   if(left<=0)reveal()},100);
 
-function reveal(){phase='r';clearTimers();const it=R.it,w=R.found[0],others=R.found.length-1;
+// écran de réponse ; les réponses arrivées pendant les 5 premières secondes comptent encore (retard de la vidéo TikTok)
+function renderReveal(){const it=R.it,w=R.found[0],others=R.found.length-1;
   $('reveal').innerHTML=(w?`<div class="big ti">CORRECT !</div>`:`<div class="big miss ti">TEMPS ÉCOULÉ !</div>`)+
    (it.flag?`<div class="mini">${flagImg(it.flag)}</div>`:'')+(it.q?`<div class="rq">${esc(it.q)}</div>`:'')+
    `<div class="ans">La réponse était : <b>${esc(it.a)}</b></div>`+
    (w?`<div class="win">${av(P[w.id])}<div><strong>${esc(P[w.id].nick)}</strong><em>premier à trouver !</em></div><span class="pts">+${w.pts} pts</span></div>
      <div class="others">${others>0?`${others} autre${others>1?'s':''} joueur${others>1?'s ont':' a'} aussi trouvé`:'Le seul à avoir trouvé !'}</div>`
-     :`<div class="others">Personne n'a trouvé cette fois</div>`);
-  $('reveal').classList.remove('hidden');R.shown=new Set(letters().map(x=>x.i));renderMask();
+     :`<div class="others">Personne n'a trouvé cette fois</div>`)}
+function reveal(){phase='r';clearTimers();const w=R.found[0];R.grace=Date.now()+GRACE;R.hadWinner=!!w;
+  renderReveal();$('reveal').classList.remove('hidden');R.shown=new Set(letters().map(x=>x.i));renderMask();
   if(w){sfx.good();burst(70,.5,.32);say(`Bravo ${spoken(P[w.id].nick)} !`)}else{sfx.buzz();sfx.miss()}musicLevel(.24);
-  flash=new Set();save();later(()=>{flagN++;nextQ()},4800)}
+  save();later(()=>{flash=new Set();flagN++;nextQ()},REVEAL)}
 
 function showPodium(){phase='p';clearTimers();sfx.end();musicLevel(.3);
   const top=Object.entries(mScore).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,s])=>({p:P[id],s}));
@@ -1511,9 +1513,11 @@ function clearTimers(){timers.forEach(clearTimeout);timers=[];botTimers.forEach(
 // ---------- ÉVÉNEMENTS DU LIVE (même format en démo et en vrai) ----------
 function onChat(d){const p=player(d);const text=String(d.text||'').slice(0,120);if(!text.trim())return;
   if(phase==='v'&&V){const n=nm(text);if(/^[123]$/.test(n)){const i=+n-1,prev=V.who.get(p.id);if(prev===i)return;if(prev!=null)V.votes[prev]--;V.votes[i]++;V.who.set(p.id,i);renderVote();sfx.blip()}return}
-  if(phase!=='q'||!R||R.ids.has(p.id)||!isAnswer(text,R.it))return;
+  const late=phase==='r'&&R&&Date.now()<R.grace;
+  if((phase!=='q'&&!late)||!R||R.ids.has(p.id)||!isAnswer(text,R.it))return;
   let pts=(PTS[R.found.length]??OTHER)*(bonus?2:1);if(p.boost){pts=Math.round(pts*BOOST);p.boost=false}
   R.ids.add(p.id);R.found.push({id:p.id,pts});p.total+=pts;mScore[p.id]=(mScore[p.id]||0)+pts;pScore[p.id]=(pScore[p.id]||0)+pts;flash.add(p.id);
+  if(late){renderReveal();if(R.found.length===1){sfx.good();burst(70,.5,.32);say(`Bravo ${spoken(p.nick)} !`)}else sfx.ding();renderFound();renderBoard();save();return}
   if(R.found.length===1){R.end=Date.now()+AFTER_FIRST;R.total=Math.max(R.total,AFTER_FIRST);sfx.good();burst(40,.5,.25,7)}else sfx.ding();
   renderFound();renderBoard();save()}
 function onGift(d){const p=player(d);const count=Math.max(1,+d.count||1),unit=+d.diamonds||1,dia=unit*count;
