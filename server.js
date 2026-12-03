@@ -33,7 +33,10 @@ const wss = new WebSocketServer({ server, path: '/live' });
 let live = false, viewers = 0;
 const send = (ws, obj) => { try { ws.send(JSON.stringify(obj)); } catch {} };
 const broadcast = obj => { const s = JSON.stringify(obj); for (const c of wss.clients) if (c.readyState === 1) c.send(s); };
-wss.on('connection', ws => { console.log('Jeu connecté au serveur (' + wss.clients.size + ' écran(s))'); send(ws, { type: 'status', live }); if (viewers) send(ws, { type: 'viewers', count: viewers }); });
+let lastKick = 0;
+wss.on('connection', ws => { console.log('Jeu connecté au serveur (' + wss.clients.size + ' écran(s))');
+  // le jeu vient d'être ouvert : si on n'est pas encore branché sur le live, on réessaie tout de suite (au plus une fois par minute)
+  if (!live && Date.now() - lastKick > 60000) { lastKick = Date.now(); fails = 0; clearTimeout(retry); retry = setTimeout(connectTikTok, 2000); } send(ws, { type: 'status', live }); if (viewers) send(ws, { type: 'viewers', count: viewers }); });
 // garde les connexions ouvertes (évite les coupures des hébergeurs)
 setInterval(() => { for (const c of wss.clients) try { c.ping(); } catch {} }, 25000);
 
@@ -54,14 +57,16 @@ export function mapGift(d) {
 // ---------- Connexion au live, avec reconnexion automatique ----------
 function setLive(v) { if (live !== v) { live = v; broadcast({ type: 'status', live }); console.log(v ? 'Live connecté' : 'Live hors ligne'); } }
 let conn = null, retry = null;
-const schedule = ms => { clearTimeout(retry); retry = setTimeout(connectTikTok, ms); };
+// essais de plus en plus espacés (30 s, 1 min, 2 min, puis 5 min max) pour ne pas dépasser la limite du service de connexion
+let fails = 0;
+const schedule = () => { clearTimeout(retry); const ms = Math.min(120000, 30000 * Math.pow(2, Math.min(fails, 2))); fails++; console.log('Nouvel essai dans ' + Math.round(ms / 1000) + ' s'); retry = setTimeout(connectTikTok, ms); };
 async function connectTikTok() {
   clearTimeout(retry);
   if (!USERNAME) { console.log('Ajoute la variable TIKTOK_USERNAME'); return; }
   if (conn) { try { conn.removeAllListeners(); conn.disconnect(); } catch {} }
   // fetchRoomInfoOnConnect:false : TikTok répond parfois « pas en live » aux serveurs d'hébergement alors que le live tourne ; on tente la connexion quand même
   // enableExtendedGiftInfo:false : la liste des cadeaux passe par une option payante d'Euler Stream ; le nom et la valeur du cadeau arrivent déjà dans chaque événement
-  conn = new TikTokLiveConnection(USERNAME, { processInitialData: false, enableExtendedGiftInfo: false, fetchRoomInfoOnConnect: false });
+  conn = new TikTokLiveConnection(USERNAME, { processInitialData: false, enableExtendedGiftInfo: false, fetchRoomInfoOnConnect: false, signApiKey: process.env.EULER_API_KEY || undefined });
   // le texte du commentaire s'appelle « content » dans la version actuelle (« comment » dans l'ancienne)
   conn.on(WebcastEvent.CHAT, d => { const text = d.content || d.comment || ''; console.log('Commentaire de ' + (d.user?.nickname || '?') + ' : ' + text); broadcast({ type: 'chat', ...who(d.user), text }); });
   conn.on(WebcastEvent.GIFT, d => { const g = mapGift(d); if (g) broadcast(g); });
@@ -69,18 +74,18 @@ async function connectTikTok() {
   conn.on(WebcastEvent.FOLLOW, d => broadcast({ type: 'follow', ...who(d.user) }));
   conn.on(WebcastEvent.SHARE, d => broadcast({ type: 'share', ...who(d.user) }));
   conn.on(WebcastEvent.ROOM_USER, d => { viewers = d.viewerCount || viewers; broadcast({ type: 'viewers', count: viewers }); });
-  conn.on(WebcastEvent.STREAM_END, () => { setLive(false); schedule(30000); });
-  conn.on('disconnected', () => { setLive(false); schedule(15000); });
+  conn.on(WebcastEvent.STREAM_END, () => { setLive(false); schedule(); });
+  conn.on('disconnected', () => { setLive(false); schedule(); });
   conn.on('error', e => console.log('Erreur TikTok :', e?.info || e?.message || e));
   console.log('Connexion au live TikTok de @' + USERNAME + '…');
   try {
     const st = await conn.connect();
     console.log('Connecté à la salle', st.roomId);
-    setLive(true);
+    setLive(true); fails = 0;
   } catch (e) {
     setLive(false);
-    console.log('Pas encore en live (ou connexion refusée) :', e?.info || e?.message || e, '— nouvel essai dans 30 s');
-    schedule(30000);
+    console.log('Pas encore en live (ou connexion refusée) :', e?.info || e?.message || e);
+    schedule();
   }
 }
 
