@@ -60,7 +60,8 @@ async function connectTikTok() {
   if (!USERNAME) { console.log('Ajoute la variable TIKTOK_USERNAME'); return; }
   if (conn) { try { conn.removeAllListeners(); conn.disconnect(); } catch {} }
   // fetchRoomInfoOnConnect:false : TikTok répond parfois « pas en live » aux serveurs d'hébergement alors que le live tourne ; on tente la connexion quand même
-  conn = new TikTokLiveConnection(USERNAME, { processInitialData: false, enableExtendedGiftInfo: true, fetchRoomInfoOnConnect: false });
+  // enableExtendedGiftInfo:false : la liste des cadeaux passe par une option payante d'Euler Stream ; le nom et la valeur du cadeau arrivent déjà dans chaque événement
+  conn = new TikTokLiveConnection(USERNAME, { processInitialData: false, enableExtendedGiftInfo: false, fetchRoomInfoOnConnect: false });
   conn.on(WebcastEvent.CHAT, d => broadcast({ type: 'chat', ...who(d.user), text: d.comment || '' }));
   conn.on(WebcastEvent.GIFT, d => { const g = mapGift(d); if (g) broadcast(g); });
   conn.on(WebcastEvent.LIKE, d => broadcast({ type: 'like', ...who(d.user), count: d.likeCount || 1 }));
